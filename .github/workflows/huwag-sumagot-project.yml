@@ -14,7 +14,7 @@ on:
       composition:
         description: "Main video composition ID from src/Root.tsx"
         required: true
-        default: "Main"
+        default: "HuwagSumagot"
 
 jobs:
   render-chunks:
@@ -22,7 +22,15 @@ jobs:
     strategy:
       fail-fast: true
       matrix:
-        chunk: [0, 1, 2, 3]
+        include:
+          - chunk: "0"
+            frames: "0-899"
+          - chunk: "1"
+            frames: "900-1799"
+          - chunk: "2"
+            frames: "1800-2699"
+          - chunk: "3"
+            frames: "2700-3596"
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -42,20 +50,11 @@ jobs:
           CONCURRENCY: ${{ github.event.inputs.concurrency }}
           SCALE: ${{ github.event.inputs.scale }}
           COMPOSITION: ${{ github.event.inputs.composition }}
-          CHUNK: ${{ matrix.chunk }}
         run: |
           npm install
-          npx remotion compositions src/index.ts
-          TOTAL_FRAMES=$(npx remotion compositions src/index.ts | awk -v comp="$COMPOSITION" '$1 == comp {for(i=1;i<=NF;i++) if($i ~ /^[0-9]+$/) last=$i} END {print last}')
-          echo "Detected total frames for $COMPOSITION: $TOTAL_FRAMES"
-          CHUNK_SIZE=$(( (TOTAL_FRAMES + 3) / 4 ))
-          START=$(( CHUNK * CHUNK_SIZE ))
-          END=$(( START + CHUNK_SIZE - 1 ))
-          if [ "$END" -ge "$TOTAL_FRAMES" ]; then END=$(( TOTAL_FRAMES - 1 )); fi
-          echo "Rendering chunk $CHUNK: frames $START-$END"
           mkdir -p /tmp/chunks
-          npx remotion render src/index.ts "${COMPOSITION}" /tmp/chunks/chunk-${CHUNK}.mp4 \
-            --frames=${START}-${END} \
+          npx remotion render src/index.ts "${COMPOSITION}" /tmp/chunks/chunk-${{ matrix.chunk }}.mp4 \
+            --frames=${{ matrix.frames }} \
             --image-format=jpeg \
             --jpeg-quality=90 \
             --x264-preset=veryfast \
